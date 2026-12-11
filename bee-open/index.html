@@ -65,7 +65,32 @@
       return parts;
     }
     const encode = parts => parts.map(encodeURIComponent).join('/');
+    // Firefox controls both the external-app prompt and whether this tab can close.
+    let closeDeadline = 0;
+    function launch() {
+      const link = el('open');
+      if (link.hidden || document.visibilityState !== 'visible') return;
+      closeDeadline = Date.now() + 15000;
+      try {
+        location.assign(link.href);
+      } catch {
+        closeDeadline = 0;
+      }
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'hidden') return;
+      const recentlyLaunched = Date.now() < closeDeadline;
+      closeDeadline = 0;
+      if (recentlyLaunched && history.length === 1) window.close();
+    });
+    addEventListener('pagehide', () => { closeDeadline = 0; });
+    el('open').addEventListener('click', event => {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      launch();
+    });
     function display() {
+      closeDeadline = 0;
       const hash = location.hash.slice(1);
       const parts = hash ? noteParts(hash,true) : null;
       el('entry').hidden = !!parts;
@@ -95,10 +120,13 @@
       }
       history.replaceState(null,'','#' + encode(parts));
       display();
-      location.assign(el('open').href);
+      launch();
     });
     addEventListener('hashchange',display);
     display();
+    const navigation = performance.getEntriesByType('navigation')[0];
+    if (/Android/i.test(navigator.userAgent) && window.top === window &&
+        navigation?.type === 'navigate') launch();
   </script>
 </body>
 </html>
