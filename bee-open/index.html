@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f8ee">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a241e">
+  <title>Open a note · Bee Notes</title>
+  <link rel="icon" href="./bee-mark.webp" type="image/webp">
+  <style>
+    :root { color-scheme:light dark; --paper:#f7f8ee; --panel:#fffef5; --ink:#233526; --quiet:#51664f; --line:#cbd5b9; --action:#456028; --button-ink:#fffef5; --shade:#23352615; --field:#fbfcf3; --dots:#53664f22; }
+    @media (prefers-color-scheme:dark) {
+      :root { --paper:#1a241e; --panel:#24312a; --ink:#edf2df; --quiet:#b7c4ae; --line:#455747; --action:#c4de93; --button-ink:#233526; --shade:#0004; --field:#1f2b23; --dots:#b7c4ae20; }
+    }
+    * { box-sizing:border-box; }
+    [hidden] { display:none !important; }
+    body { margin:0; min-height:100vh; min-height:100svh; display:grid; place-items:center; padding:clamp(16px,4vw,48px); background:radial-gradient(var(--dots) .8px,transparent 1px) 0 0/14px 14px,var(--paper); color:var(--ink); font:1rem/1.5 system-ui,sans-serif; }
+    main { width:min(100%,36rem); background:var(--panel); border:1px solid var(--line); border-radius:18px; overflow:hidden; box-shadow:0 12px 48px var(--shade); }
+    header { display:flex; align-items:center; gap:.6rem; padding:.85rem clamp(20px,5vw,32px); font:italic bold 1.3rem/1.2 Georgia,serif; }
+    header img { width:34px; height:34px; object-fit:contain; }
+    picture,img.landscape { display:block; width:100%; }
+    img.landscape { aspect-ratio:3/1; height:auto; object-fit:cover; border-block:1px solid var(--line); }
+    section { padding:clamp(24px,5vw,36px); }
+    h1 { margin:0 0 .65rem; font: bold clamp(2rem,6vw,2.85rem)/1.12 Georgia,serif; letter-spacing:-.035em; overflow-wrap:anywhere; }
+    p { margin:0; }
+    .path { color:var(--quiet); font: .88rem/1.55 ui-monospace,monospace; overflow-wrap:anywhere; }
+    .action { display:flex; align-items:center; justify-content:center; width:100%; min-height:50px; margin-top:1.5rem; border:0; border-radius:9px; background:var(--action); color:var(--button-ink); font:650 1rem/1.35 system-ui,sans-serif; text-decoration:none; cursor:pointer; padding:.85rem 1.1rem; }
+    .action:hover { filter:brightness(1.08); }
+    :focus-visible { outline:3px solid var(--action); outline-offset:4px; }
+    label { display:block; margin:1.15rem 0 .4rem; color:var(--quiet); font-weight:600; }
+    input { width:100%; min-height:48px; padding:.65rem .8rem; border:1px solid var(--line); border-radius:8px; background:var(--field); color:var(--ink); font:inherit; }
+    #error { margin-top:.65rem; color:var(--ink); }
+  </style>
+</head>
+<body>
+  <main>
+    <header><img src="./bee-mark.webp" alt="" width="34" height="34">Bee Notes</header>
+    <picture><source media="(prefers-color-scheme:dark)" srcset="./holstein-night.webp"><img class="landscape" src="./holstein.webp" width="1440" height="480" alt=""></picture>
+    <section aria-labelledby="title">
+      <h1 id="title">Open a note</h1>
+      <p id="path" class="path" hidden></p>
+      <a class="action" id="open" hidden>Open in Bee Notes</a>
+      <form id="entry" hidden>
+        <label for="input">Note path or bee:// link</label>
+        <input id="input" required type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="notes/my-note.md" aria-describedby="error">
+        <p id="error" role="alert"></p>
+        <button class="action" type="submit">Open in Bee Notes</button>
+      </form>
+      <noscript>Enable JavaScript to open a note from this page.</noscript>
+    </section>
+  </main>
+  <script>
+    'use strict';
+    const el = id => document.getElementById(id);
+    const prefix = 'bee://note/';
+    function noteParts(value, encoded) {
+      let parts = value.split('/');
+      if (encoded) {
+        try { parts = parts.map(decodeURIComponent); } catch { return null; }
+      }
+      if (!['notes','work-notes'].includes(parts[0]) || parts.length < 2 ||
+          !/\.md$/i.test(parts.at(-1)) || parts.some(part =>
+            !part || part.startsWith('.') || part === 'tax-data' || /[\/\\\x00-\x1f\x7f]/.test(part))) return null;
+      return parts;
+    }
+    const encode = parts => parts.map(encodeURIComponent).join('/');
+    function display() {
+      const hash = location.hash.slice(1);
+      const parts = hash ? noteParts(hash,true) : null;
+      el('entry').hidden = !!parts;
+      el('open').hidden = el('path').hidden = !parts;
+      el('error').textContent = hash && !parts ? 'This link has an invalid note path. Paste a Bee Notes path below.' : '';
+      if (!parts) {
+        el('open').removeAttribute('href');
+        el('path').textContent = '';
+        el('title').textContent = 'Open a note';
+        return;
+      }
+      const filename = parts.at(-1);
+      const title = filename.replace(/\.md$/i,'').replace(/-notes$/i,'').replace(/[-_]+/g,' ').trim() || filename;
+      el('title').textContent = title.charAt(0).toUpperCase() + title.slice(1);
+      el('path').textContent = parts.join('/');
+      el('open').href = prefix + encode(parts);
+    }
+    el('entry').addEventListener('submit', event => {
+      event.preventDefault();
+      const value = el('input').value.trim();
+      const link = value.toLowerCase().startsWith(prefix);
+      const parts = noteParts(link ? value.slice(prefix.length) : value,link);
+      if (!parts) {
+        el('error').textContent = 'Use a Markdown note path starting with notes/ or work-notes/.';
+        el('input').focus();
+        return;
+      }
+      history.replaceState(null,'','#' + encode(parts));
+      display();
+      location.assign(el('open').href);
+    });
+    addEventListener('hashchange',display);
+    display();
+  </script>
+</body>
+</html>
