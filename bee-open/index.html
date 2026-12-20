@@ -25,7 +25,8 @@
     h1 { margin:0 0 .65rem; font: bold clamp(2rem,6vw,2.85rem)/1.12 Georgia,serif; letter-spacing:-.035em; overflow-wrap:anywhere; }
     p { margin:0; }
     .path { color:var(--quiet); font: .88rem/1.55 ui-monospace,monospace; overflow-wrap:anywhere; }
-    .action { display:flex; align-items:center; justify-content:center; width:100%; min-height:50px; margin-top:1.5rem; border:0; border-radius:9px; background:var(--action); color:var(--button-ink); font:650 1rem/1.35 system-ui,sans-serif; text-decoration:none; cursor:pointer; padding:.85rem 1.1rem; }
+    .action { display:flex; gap:.5rem; align-items:center; justify-content:center; width:100%; min-height:50px; margin-top:1.5rem; border:0; border-radius:9px; background:var(--action); color:var(--button-ink); font:650 1rem/1.35 system-ui,sans-serif; text-decoration:none; cursor:pointer; padding:.85rem 1.1rem; }
+    .action + .action { margin-top:.75rem; }
     .action:hover { filter:brightness(1.08); }
     :focus-visible { outline:3px solid var(--action); outline-offset:4px; }
     label { display:block; margin:1.15rem 0 .4rem; color:var(--quiet); font-weight:600; }
@@ -40,12 +41,14 @@
     <section aria-labelledby="title">
       <h1 id="title">Open a note</h1>
       <p id="path" class="path" hidden></p>
-      <a class="action" id="open" hidden>Open in Bee Notes</a>
+      <a class="action" id="open" hidden><span aria-hidden="true">🐝</span> Open in Bee Notes</a>
+      <a class="action" id="github" hidden><span aria-hidden="true">🐙</span> Open in GitHub</a>
       <form id="entry" hidden>
         <label for="input">Note path or bee:// link</label>
         <input id="input" required type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="notes/my-note.md" aria-describedby="error">
         <p id="error" role="alert"></p>
-        <button class="action" type="submit">Open in Bee Notes</button>
+        <button class="action" type="submit"><span aria-hidden="true">🐝</span> Open in Bee Notes</button>
+        <button class="action" type="submit" value="github"><span aria-hidden="true">🐙</span> Open in GitHub</button>
       </form>
       <noscript>Enable JavaScript to open a note from this page.</noscript>
     </section>
@@ -54,6 +57,7 @@
     'use strict';
     const el = id => document.getElementById(id);
     const prefix = 'bee://note/';
+    const githubPrefix = 'https://github.com/mxbaylee/bee-notes/blob/main/';
     function noteParts(value, encoded) {
       let parts = value.split('/');
       if (encoded) {
@@ -85,6 +89,7 @@
       if (recentlyLaunched) window.close();
     });
     addEventListener('pagehide', () => { closeDeadline = 0; });
+    el('github').addEventListener('click', () => { closeDeadline = 0; });
     el('open').addEventListener('click', event => {
       if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
@@ -95,10 +100,11 @@
       const hash = location.hash.slice(1);
       const parts = hash ? noteParts(hash,true) : null;
       el('entry').hidden = !!parts;
-      el('open').hidden = el('path').hidden = !parts;
+      el('open').hidden = el('github').hidden = el('path').hidden = !parts;
       el('error').textContent = hash && !parts ? 'This link has an invalid note path. Paste a Bee Notes path below.' : '';
       if (!parts) {
         el('open').removeAttribute('href');
+        el('github').removeAttribute('href');
         el('path').textContent = '';
         el('title').textContent = 'Open a note';
         return;
@@ -107,7 +113,9 @@
       const title = filename.replace(/\.md$/i,'').replace(/-notes$/i,'').replace(/[-_]+/g,' ').trim() || filename;
       el('title').textContent = title.charAt(0).toUpperCase() + title.slice(1);
       el('path').textContent = parts.join('/');
-      el('open').href = prefix + encode(parts);
+      const path = encode(parts);
+      el('open').href = prefix + path;
+      el('github').href = githubPrefix + path;
     }
     el('entry').addEventListener('submit', event => {
       event.preventDefault();
@@ -121,7 +129,8 @@
       }
       history.replaceState(null,'','#' + encode(parts));
       display();
-      launch(true);
+      if (event.submitter?.value === 'github') location.assign(el('github').href);
+      else launch(true);
     });
     addEventListener('hashchange',display);
     display();
