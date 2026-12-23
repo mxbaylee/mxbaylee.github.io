@@ -6,7 +6,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f8ee">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a241e">
-  <title>Open a note · Bee Notes</title>
+  <title>Open a file · Bee Notes</title>
   <link rel="icon" href="./bee-mark.webp" type="image/webp">
   <style>
     :root { color-scheme:light dark; --paper:#f7f8ee; --panel:#fffef5; --ink:#233526; --quiet:#51664f; --line:#cbd5b9; --action:#456028; --button-ink:#fffef5; --shade:#23352615; --field:#fbfcf3; --dots:#53664f22; }
@@ -39,18 +39,18 @@
     <header><img src="./bee-mark.webp" alt="" width="34" height="34">Bee Notes</header>
     <picture><source media="(prefers-color-scheme:dark)" srcset="./holstein-night.webp"><img class="landscape" src="./holstein.webp" width="1440" height="480" alt=""></picture>
     <section aria-labelledby="title">
-      <h1 id="title">Open a note</h1>
+      <h1 id="title">Open a file</h1>
       <p id="path" class="path" hidden></p>
       <a class="action" id="open" hidden><span aria-hidden="true">🐝</span> Open in Bee Notes</a>
       <a class="action" id="github" hidden><span aria-hidden="true">🐙</span> Open in GitHub</a>
       <form id="entry" hidden>
-        <label for="input">Note path or bee:// link</label>
-        <input id="input" required type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="notes/my-note.md" aria-describedby="error">
+        <label for="input">File path or bee:// link</label>
+        <input id="input" required type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="folder/file.md" aria-describedby="error">
         <p id="error" role="alert"></p>
         <button class="action" type="submit"><span aria-hidden="true">🐝</span> Open in Bee Notes</button>
         <button class="action" type="submit" value="github"><span aria-hidden="true">🐙</span> Open in GitHub</button>
       </form>
-      <noscript>Enable JavaScript to open a note from this page.</noscript>
+      <noscript>Enable JavaScript to open a file from this page.</noscript>
     </section>
   </main>
   <script>
@@ -58,14 +58,16 @@
     const el = id => document.getElementById(id);
     const prefix = 'bee://note/';
     const githubPrefix = 'https://github.com/mxbaylee/bee-notes/blob/main/';
-    function noteParts(value, encoded) {
+    function pathParts(value, encoded) {
       let parts = value.split('/');
       if (encoded) {
         try { parts = parts.map(decodeURIComponent); } catch { return null; }
       }
-      if (!['notes','work-notes'].includes(parts[0]) || parts.length < 2 ||
-          !/\.md$/i.test(parts.at(-1)) || parts.some(part =>
-            !part || part.startsWith('.') || part === 'tax-data' || /[\/\\\x00-\x1f\x7f]/.test(part))) return null;
+      if (/^[a-z][a-z0-9+.-]*:/i.test(parts[0])) return null;
+      // The app decides which files it can display. Keep the path relative
+      // and reject separators hidden inside an encoded component.
+      if (parts.some(part => !part.trim() || part.startsWith('.') ||
+          /[\/\\\x00-\x1f\x7f]/.test(part))) return null;
       return parts;
     }
     const encode = parts => parts.map(encodeURIComponent).join('/');
@@ -98,19 +100,21 @@
     function display() {
       closeDeadline = 0;
       const hash = location.hash.slice(1);
-      const parts = hash ? noteParts(hash,true) : null;
+      const parts = hash ? pathParts(hash,true) : null;
       el('entry').hidden = !!parts;
       el('open').hidden = el('github').hidden = el('path').hidden = !parts;
-      el('error').textContent = hash && !parts ? 'This link has an invalid note path. Paste a Bee Notes path below.' : '';
+      el('error').textContent = hash && !parts ? 'This link has an invalid path. Paste a file path below.' : '';
       if (!parts) {
         el('open').removeAttribute('href');
         el('github').removeAttribute('href');
         el('path').textContent = '';
-        el('title').textContent = 'Open a note';
+        el('title').textContent = 'Open a file';
         return;
       }
       const filename = parts.at(-1);
-      const title = filename.replace(/\.md$/i,'').replace(/-notes$/i,'').replace(/[-_]+/g,' ').trim() || filename;
+      const stem = filename.replace(/\.[^.]+$/, '');
+      const label = parts.length > 1 && /^[A-Z]+$/.test(stem) ? parts.at(-2) + ' · ' + stem : stem;
+      const title = label.replace(/[-_]+/g,' ').trim() || filename;
       el('title').textContent = title.charAt(0).toUpperCase() + title.slice(1);
       el('path').textContent = parts.join('/');
       const path = encode(parts);
@@ -121,9 +125,9 @@
       event.preventDefault();
       const value = el('input').value.trim();
       const link = value.toLowerCase().startsWith(prefix);
-      const parts = noteParts(link ? value.slice(prefix.length) : value,link);
+      const parts = pathParts(link ? value.slice(prefix.length) : value,link);
       if (!parts) {
-        el('error').textContent = 'Use a Markdown note path starting with notes/ or work-notes/.';
+        el('error').textContent = 'Enter a relative file path or a bee:// link.';
         el('input').focus();
         return;
       }
